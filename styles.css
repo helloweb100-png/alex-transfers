@@ -175,6 +175,27 @@ em{ font-style:italic; color:var(--gold); font-weight:500; }
   .hdr{ height:72px; }
 }
 
+/* ---------- Selector de idioma ES | EN ---------- */
+.lang{ display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:999px; padding:2px; flex:none; }
+.lang-btn{
+  min-width:36px; height:32px; padding-inline:.55rem; border-radius:999px;
+  font-family:var(--mono); font-size:.68rem; font-weight:500; letter-spacing:.14em; color:var(--mute);
+  transition:color .3s, background .3s;
+}
+.lang-btn:hover{ color:var(--pearl); }
+.lang-btn.on{ background:var(--gold); color:var(--ink); }
+.lang-btn:focus-visible{ outline-offset:2px; }
+/* En celular el encabezado ya está lleno (logo + menú): ahí el selector vive dentro del menú. */
+.hdr .lang{ display:none; }
+@media (min-width:600px){ .hdr .lang{ display:inline-flex; } }
+/* Entre 1024 y 1099 px el selector no cabe sin apretar el logo: se compactan los espacios del menú. */
+@media (min-width:1024px) and (max-width:1099px){
+  .hdr-in{ gap:1rem; }
+  .nav{ gap:1.25rem; margin-right:0; }
+}
+.menu-lang{ position:relative; align-self:flex-start; }
+.menu-lang .lang-btn{ min-width:56px; height:44px; font-size:.78rem; }
+
 /* ---------- Menú móvil ---------- */
 .menu{
   position:fixed; inset:0; z-index:90; background:var(--bg);

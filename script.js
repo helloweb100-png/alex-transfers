@@ -29,6 +29,9 @@ const WHATSAPP_NUMBER = "526241658459";
     new IntersectionObserver((es) => cb(es[0].isIntersecting), { threshold: 0 }).observe(el);
   };
 
+  /* Idioma: texto en español (por defecto) o su traducción de i18n.js. Si i18n.js no cargó, queda en español. */
+  const T = (key, es) => (window.ATi18n ? window.ATi18n.t(key, es) : es);
+
   /* Enlace de WhatsApp con mensaje */
   function waLink(texto) {
     return 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(texto);
@@ -54,12 +57,15 @@ const WHATSAPP_NUMBER = "526241658459";
   /* ---------- WhatsApp: enlaces y botón flotante ---------- */
   safe(function initWA() {
     const has = !!WHATSAPP_NUMBER;
-    $$('[data-wa]').forEach((a) => {
+    const links = () => $$('[data-wa]').forEach((a) => {
       if (!has) { a.hidden = true; return; }
-      a.href = waLink(a.dataset.wa || 'Hola Alex Transfers, quiero información de un traslado.');
+      a.href = waLink(a.dataset.wa || T('wa.info', 'Hola Alex Transfers, quiero información de un traslado.'));
       a.target = '_blank';
       a.rel = 'noopener';
     });
+    links();
+    /* Al cambiar de idioma el mensaje (data-wa) ya viene traducido: se rehace el enlace */
+    document.addEventListener('at:lang', links);
     if (!has) {
       const send = $('#f-send');
       if (send) send.hidden = true;
@@ -107,31 +113,34 @@ const WHATSAPP_NUMBER = "526241658459";
     return idx;
   }
   safe(function splitHeadings() {
-    $$('[data-split]').forEach((el) => {
-      wrapWords(el, (txt, i) => {
-        const w = document.createElement('span'); w.className = 'w';
-        const s = document.createElement('span'); s.className = 'wi';
-        s.style.setProperty('--i', i); s.textContent = txt;
-        w.appendChild(s); return w;
-      });
-    });
-    $$('[data-words]').forEach((el) => {
-      const total = el.textContent.trim().split(/\s+/).length;
-      wrapWords(el, (txt, i) => {
-        const s = document.createElement('span'); s.className = 'mw';
-        s.style.setProperty('--t', ((i / total) * 0.42).toFixed(3)); s.textContent = txt; return s;
-      });
-    });
-    $$('[data-letters]').forEach((el) => {
-      const txt = el.textContent.trim();
-      el.textContent = '';
-      Array.from(txt).forEach((c, i) => {
-        const s = document.createElement('span');
-        if (c === ' ') { s.className = 'sp'; } else { s.className = 'ch'; s.style.setProperty('--i', i); s.textContent = c; }
-        s.setAttribute('aria-hidden', 'true');
-        el.appendChild(s);
-      });
-    });
+    const splitEl = (el) => {
+      if (el.hasAttribute('data-split')) {
+        wrapWords(el, (txt, i) => {
+          const w = document.createElement('span'); w.className = 'w';
+          const s = document.createElement('span'); s.className = 'wi';
+          s.style.setProperty('--i', i); s.textContent = txt;
+          w.appendChild(s); return w;
+        });
+      } else if (el.hasAttribute('data-words')) {
+        const total = el.textContent.trim().split(/\s+/).length;
+        wrapWords(el, (txt, i) => {
+          const s = document.createElement('span'); s.className = 'mw';
+          s.style.setProperty('--t', ((i / total) * 0.42).toFixed(3)); s.textContent = txt; return s;
+        });
+      } else if (el.hasAttribute('data-letters')) {
+        const txt = el.textContent.trim();
+        el.textContent = '';
+        Array.from(txt).forEach((c, i) => {
+          const s = document.createElement('span');
+          if (c === ' ') { s.className = 'sp'; } else { s.className = 'ch'; s.style.setProperty('--i', i); s.textContent = c; }
+          s.setAttribute('aria-hidden', 'true');
+          el.appendChild(s);
+        });
+      }
+    };
+    $$('[data-split],[data-words],[data-letters]').forEach(splitEl);
+    /* i18n.js lo usa para volver a partir un título cuando cambia su texto de idioma */
+    window.__atSplit = splitEl;
   }, 'split');
 
   /* ---------- Revelado al scroll (IO + respaldo por geometría) ---------- */
@@ -224,9 +233,11 @@ const WHATSAPP_NUMBER = "526241658459";
     if (!btn || !menu) return;
     const outside = ['main', 'footer', '#wa-float'].map((s) => $(s)).filter(Boolean);
     const links = () => [btn, ...$$('a', menu)];
+    const label = (open) => btn.setAttribute('aria-label', open ? T('menu.close', 'Cerrar menú') : T('menu.open', 'Abrir menú'));
+    document.addEventListener('at:lang', () => label(btn.getAttribute('aria-expanded') === 'true'));
     const set = (open) => {
       btn.setAttribute('aria-expanded', open);
-      btn.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+      label(open);
       menu.classList.toggle('open', open);
       menu.toggleAttribute('inert', !open);
       menu.setAttribute('aria-hidden', !open);
@@ -694,15 +705,22 @@ const WHATSAPP_NUMBER = "526241658459";
     const sign = f('sign-name');
     const stRuta = f('st-ruta'), stFecha = f('st-fecha'), stPax = f('st-pax'), stVeh = f('st-veh');
     const msg = f('form-msg');
-    const fmtDate = (v) => { if (!v) return ''; const [y, m, d] = v.split('-'); return d + '/' + m + '/' + y; };
+    /* Español: 03/12/2026. English: Dec 3, 2026 (sin ambigüedad día/mes al llegarle el mensaje al negocio) */
+    const MES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const fmtDate = (v) => {
+      if (!v) return '';
+      const [y, m, d] = v.split('-');
+      if (window.ATi18n && window.ATi18n.lang === 'en') return MES_EN[+m - 1] + ' ' + (+d) + ', ' + y;
+      return d + '/' + m + '/' + y;
+    };
     const live = () => {
       const n = f('f-nombre').value.trim();
-      if (sign) sign.textContent = n ? n : 'SU NOMBRE';
+      if (sign) sign.textContent = n ? n : T('form.yourname', 'SU NOMBRE');
       stRuta.textContent = f('f-tipo').value || '—';
       stFecha.textContent = fmtDate(f('f-fecha').value) + (f('f-hora').value ? ' · ' + f('f-hora').value : '') || '—';
       if (!f('f-fecha').value && !f('f-hora').value) stFecha.textContent = '—';
       stPax.textContent = f('f-pax').value || '—';
-      stVeh.textContent = f('f-veh').value || 'Por definir';
+      stVeh.textContent = f('f-veh').value || T('form.tbd', 'Por definir');
     };
     form.addEventListener('input', live);
     form.addEventListener('change', live);
@@ -713,32 +731,38 @@ const WHATSAPP_NUMBER = "526241658459";
       f('err-' + id.replace('f-', '')).textContent = text || '';
       el.setAttribute('aria-invalid', text ? 'true' : 'false');
     };
+    /* Al cambiar de idioma: el talón se rehace y se limpian los avisos (se vuelven a mostrar al enviar) */
+    document.addEventListener('at:lang', () => {
+      live();
+      bad('f-nombre', ''); bad('f-tipo', '');
+      msg.textContent = '';
+    });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       if (!WHATSAPP_NUMBER) return;
       const nombre = f('f-nombre').value.trim(), tipo = f('f-tipo').value;
-      bad('f-nombre', nombre ? '' : 'Escriba su nombre para armar el pase.');
-      bad('f-tipo', tipo ? '' : 'Elija el tipo de traslado.');
+      bad('f-nombre', nombre ? '' : T('form.err.name', 'Escriba su nombre para armar el pase.'));
+      bad('f-tipo', tipo ? '' : T('form.err.type', 'Elija el tipo de traslado.'));
       if (!nombre || !tipo) {
-        msg.textContent = 'Faltan dos datos para enviar su solicitud.';
+        msg.textContent = T('form.err.summary', 'Faltan dos datos para enviar su solicitud.');
         (nombre ? f('f-tipo') : f('f-nombre')).focus();
         return;
       }
       const line = (k, v) => (v && String(v).trim() ? k + ': ' + String(v).trim() : null);
       const parts = [
-        'Hola Alex Transfers, quiero reservar un traslado.',
-        line('Nombre', nombre), line('Servicio', tipo), line('Fecha', fmtDate(f('f-fecha').value)),
-        line('Hora', f('f-hora').value), line('Pasajeros', f('f-pax').value), line('Hotel o destino', f('f-hotel').value),
-        line('Vehículo', f('f-veh').value), line('Vuelo', f('f-vuelo').value), line('Notas', f('f-notas').value),
+        T('wa.book', 'Hola Alex Transfers, quiero reservar un traslado.'),
+        line(T('wa.l.name', 'Nombre'), nombre), line(T('wa.l.service', 'Servicio'), tipo), line(T('wa.l.date', 'Fecha'), fmtDate(f('f-fecha').value)),
+        line(T('wa.l.time', 'Hora'), f('f-hora').value), line(T('wa.l.pax', 'Pasajeros'), f('f-pax').value), line(T('wa.l.hotel', 'Hotel o destino'), f('f-hotel').value),
+        line(T('wa.l.veh', 'Vehículo'), f('f-veh').value), line(T('wa.l.flight', 'Vuelo'), f('f-vuelo').value), line(T('wa.l.notes', 'Notas'), f('f-notas').value),
       ].filter(Boolean);
       const url = waLink(parts.join('\n'));
       window.open(url, '_blank', 'noopener');
       msg.textContent = '';
       const a = document.createElement('a');
       a.href = url; a.target = '_blank'; a.rel = 'noopener';
-      a.textContent = 'Si no se abrió WhatsApp, toque aquí.';
+      a.textContent = T('form.fallback', 'Si no se abrió WhatsApp, toque aquí.');
       a.style.textDecoration = 'underline';
-      msg.append('Se abrirá su WhatsApp con el mensaje listo. ', a);
+      msg.append(T('form.opened', 'Se abrirá su WhatsApp con el mensaje listo. '), a);
       if (ticket) { ticket.classList.add('sent'); setTimeout(() => ticket.classList.remove('sent'), 7000); }
     });
   }, 'form');
